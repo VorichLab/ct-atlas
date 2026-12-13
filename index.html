@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D Визуализация КТ и История Болезни — Чиров В.Н.</title>
+<script src="./three.min.js"></script>
+<style>
+  :root {
+    --bg: #070a10;
+    --panel: rgba(14, 19, 28, 0.94);
+    --panel-solid: #0f1520;
+    --card: #161f2e;
+    --border: #253349;
+    --text: #eaf1fb;
+    --muted: #93a5bf;
+    --accent: #38bdf8;
+    --red: #ff3b5c;
+    --amber: #f59e0b;
+    --purple: #d946ef;
+    --green: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+
+  .layout { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+
+  /* Header */
+  .header {
+    background: var(--panel-solid);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; gap: 10px; z-index: 30;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo { font-size: 15px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  .patient-pill {
+    font-size: 12px; color: var(--muted); background: var(--card);
+    border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .patient-pill b { color: #fff; }
+  .tabs { display: flex; gap: 6px; flex-shrink: 0; }
+  .tab-btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 13px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .tab-btn:hover { border-color: #466085; background: #1d283b; }
+  .tab-btn.active { background: rgba(56,189,248,0.16); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  /* Main views */
+  .view-container { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .view-3d { display: grid; grid-template-columns: 400px 1fr; height: 100%; }
+  .view-2d { display: none; width: 100%; height: 100%; }
+
+  /* Left Story Panel */
+  .story-panel {
+    background: var(--panel-solid);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; z-index: 15;
+  }
+  .story-controls {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; gap: 8px; align-items: center; background: #0c111a;
+  }
+  .tour-btn {
+    flex: 1; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+    border: none; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .tour-btn:hover { opacity: 0.92; }
+  .tour-btn.playing { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+  .nav-btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer;
+  }
+  .nav-btn:hover { background: #1f2b3f; }
+
+  .chapters-nav {
+    display: flex; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--border);
+    background: #0d121c;
+  }
+  .chap-dot {
+    flex: 1; height: 6px; border-radius: 3px; background: #223047; cursor: pointer; transition: background 0.2s;
+  }
+  .chap-dot.active { background: var(--accent); }
+  .chap-dot.done { background: rgba(56,189,248,0.45); }
+
+  .story-content {
+    flex: 1; overflow-y: auto; padding: 15px 18px 24px; line-height: 1.58; font-size: 13.5px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chap-date {
+    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--accent); background: rgba(56,189,248,0.12); padding: 3px 9px; border-radius: 12px; margin-bottom: 8px;
+  }
+  .chap-title { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 12px; line-height: 1.3; }
+  .story-content p { margin-bottom: 11px; color: #d5e0f0; }
+  .story-content ul { margin: 0 0 12px 18px; color: #d5e0f0; }
+  .story-content li { margin-bottom: 6px; }
+  .fact-box {
+    background: var(--card); border-left: 3px solid var(--accent);
+    border-radius: 6px; padding: 10px 12px; margin: 12px 0; font-size: 12.5px;
+  }
+  .fact-box.danger { border-left-color: var(--red); background: rgba(255,59,92,0.08); }
+  .fact-box.warn { border-left-color: var(--amber); background: rgba(245,158,11,0.08); }
+  .fact-box.good { border-left-color: var(--green); background: rgba(34,197,94,0.08); }
+  .fact-box b { color: #fff; }
+
+  .slice-jump-btn {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; margin-right: 6px;
+    background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.45);
+    border-radius: 7px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .slice-jump-btn:hover { background: rgba(56,189,248,0.26); }
+
+  /* 3D Stage */
+  .stage-wrap { position: relative; background: radial-gradient(circle at 50% 45%, #121c2d 0%, #05070c 80%); overflow: hidden; touch-action: none; }
+  #canvas3d { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #canvas3d:active { cursor: grabbing; }
+
+  /* 3D Floating Layer Controls */
+  .layers-panel {
+    position: absolute; top: 12px; right: 12px; width: 242px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+    padding: 11px 13px; backdrop-filter: blur(10px); z-index: 12; font-size: 12px;
+  }
+  .layers-panel h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .layers-body.collapsed { display: none; }
+  .layer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; cursor: pointer; }
+  .layer-row input { accent-color: var(--accent); cursor: pointer; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .opacity-row { display: flex; align-items: center; gap: 8px; margin: 7px 0 5px; color: var(--muted); font-size: 11px; }
+  .opacity-row input { flex: 1; accent-color: var(--accent); }
+  .mini-actions { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .mini-btn {
+    flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px; font-size: 11px; cursor: pointer; text-align: center;
+  }
+  .mini-btn:hover { background: #1e2a3d; }
+  .mini-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.12); }
+
+  /* 3D Projected Pins */
+  .pins-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+  .pin {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(10, 14, 22, 0.86); border: 1px solid rgba(255,255,255,0.22);
+    padding: 3px 8px; border-radius: 14px; font-size: 11px; font-weight: 600; color: #fff;
+    white-space: nowrap; transition: transform 0.15s, border-color 0.15s;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.6);
+  }
+  .pin:hover { transform: translate(-50%, -50%) scale(1.08); border-color: #fff; z-index: 20; }
+  .pin .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .pin.red { border-color: rgba(255,59,92,0.75); }
+  .pin.red .dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .pin.amber { border-color: rgba(245,158,11,0.8); }
+  .pin.amber .dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .pin.purple { border-color: rgba(217,70,239,0.75); }
+  .pin.purple .dot { background: var(--purple); box-shadow: 0 0 8px var(--purple); }
+
+  .hint-bar {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(10,14,22,0.78); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 11px; font-size: 11px; color: var(--muted); z-index: 12;
+  }
+
+  /* Loading overlay */
+  .loader {
+    position: absolute; inset: 0; background: rgba(7,10,16,0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 40;
+  }
+  .loader.hidden { display: none; }
+  .spinner { width: 34px; height: 34px; border: 3px solid rgba(56,189,248,0.25); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .psa-chart { width: 100%; background: #0c111a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 10px 0; }
+
+  /* 2D Key Slices Gallery View */
+  .gallery-layout { display: grid; grid-template-columns: 310px 1fr; height: 100%; background: #05070c; }
+  .gallery-sidebar {
+    background: var(--panel-solid); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .slice-card {
+    display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px;
+    background: var(--card); border: 1px solid transparent; cursor: pointer; transition: all 0.15s;
+  }
+  .slice-card:hover { border-color: #3e5578; }
+  .slice-card.active { border-color: var(--accent); background: rgba(56,189,248,0.14); }
+  .slice-card img { width: 56px; height: 56px; object-fit: cover; border-radius: 5px; background: #000; border: 1px solid #263143; flex-shrink: 0; }
+  .slice-card-info { min-width: 0; }
+  .slice-card-title { font-size: 12.5px; font-weight: 600; color: #fff; line-height: 1.25; margin-bottom: 3px; }
+  .slice-card-sub { font-size: 11px; color: var(--muted); }
+
+  .gallery-main { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  .gallery-stage {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: #000; overflow: hidden; position: relative; padding: 14px;
+  }
+  .gallery-stage img {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+    transition: transform 0.2s, filter 0.2s; border-radius: 4px;
+  }
+  .gallery-caption {
+    background: var(--panel-solid); border-top: 1px solid var(--border);
+    padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  }
+  .gallery-caption h3 { font-size: 15px; color: #fff; margin-bottom: 4px; }
+  .gallery-caption p { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .gallery-tools { display: flex; gap: 6px; flex-shrink: 0; }
+
+  @media (max-width: 900px) {
+    .patient-pill { display: none; }
+    .view-3d { grid-template-columns: 1fr; grid-template-rows: 52% 48%; }
+    .story-panel { order: 2; border-right: none; border-top: 1px solid var(--border); }
+    .layers-panel { width: 195px; padding: 8px 10px; font-size: 11px; }
+    .hint-bar { display: none; }
+    .gallery-layout { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
+    .gallery-sidebar { order: 2; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: none; border-top: 1px solid var(--border); }
+    .slice-card { flex-direction: column; width: 120px; flex-shrink: 0; text-align: center; padding: 6px; }
+    .gallery-caption { flex-direction: column; align-items: flex-start; padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">🧬 <span>3D Атлас КТ</span></div>
+      <div class="patient-pill"><b>Чиров В.Н. (08.11.1952)</b> • КТ от <b>18.03.2026</b></div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab3d" onclick="switchTab('3d')">🧬 3D Модель и История</button>
+      <button class="tab-btn" id="tab2d" onclick="switchTab('2d')">🩻 Реальные срезы КТ</button>
+    </div>
+  </div>
+
+  <div class="view-container">
+    <!-- 3D View -->
+    <div class="view-3d" id="view3d">
+      <div class="story-panel">
+        <div class="story-controls">
+          <button class="nav-btn" onclick="prevChapter()" title="Предыдущая глава">◀</button>
+          <button class="tour-btn" id="tourBtn" onclick="toggleTour()">▶ Авто-экскурсия (6 глав)</button>
+          <button class="nav-btn" onclick="nextChapter()" title="Следующая глава">▶</button>
+        </div>
+        <div class="chapters-nav" id="chaptersNav"></div>
+        <div class="story-content" id="storyContent"></div>
+      </div>
+
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="canvas3d"></canvas>
+        <div class="pins-layer" id="pinsLayer"></div>
+
+        <div class="layers-panel">
+          <h4 onclick="document.getElementById('layersBody').classList.toggle('collapsed')">
+            Слои 3D-модели <span style="font-size:10px;color:#38bdf8">▾</span>
+          </h4>
+          <div class="layers-body" id="layersBody">
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('body', this.checked)"><span class="swatch" style="background:#64748b"></span>Контур тела</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('skeleton', this.checked)"><span class="swatch" style="background:#e2dacb"></span>Скелет (позвоночник, рёбра, таз)</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('bone_mets', this.checked)"><span class="swatch" style="background:#ff2244;box-shadow:0 0 6px #ff2244"></span>Метастазы в костях (Th7, Th11, L4)</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('spinal', this.checked)"><span class="swatch" style="background:#38bdf8"></span>Спинной мозг и сдавление Th11</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('lungs', this.checked)"><span class="swatch" style="background:#5ec8f2"></span>Лёгкие + новый очаг 13.5 мм</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('vessels', this.checked)"><span class="swatch" style="background:#d6405e"></span>Сердце и аорта</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('kidneys', this.checked)"><span class="swatch" style="background:#a855f7"></span>Почки</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('lymph', this.checked)"><span class="swatch" style="background:#e879f9;box-shadow:0 0 6px #e879f9"></span>Простата, цистостома и л/узлы</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="togglePins(this.checked)"><span class="swatch" style="background:#fff"></span>Подписи очагов на 3D</label>
+
+            <div class="opacity-row">
+              <span>Кожа:</span>
+              <input type="range" min="0" max="50" value="16" oninput="setBodyOpacity(this.value / 100)">
+            </div>
+
+            <div class="mini-actions">
+              <button class="mini-btn active" id="btnRotate" onclick="toggleAutoRotate()">⟳ Вращение</button>
+              <button class="mini-btn" onclick="resetCamera()">↺ Весь рост</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint-bar">🖱️/👆 Вращать • Колёсико / щипок: масштаб • Клик по метке: фокус</div>
+
+        <div class="loader" id="loader">
+          <div class="spinner"></div>
+          <div style="font-size:14px;color:#eaf1fb">Загрузка 3D-модели тела из КТ (18.03.2026)...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2D Real CT Slices Gallery View -->
+    <div class="view-2d" id="view2d">
+      <div class="gallery-layout">
+        <div class="gallery-sidebar" id="gallerySidebar"></div>
+        <div class="gallery-main">
+          <div class="gallery-stage">
+            <img id="galleryImg" src="" alt="КТ срез">
+          </div>
+          <div class="gallery-caption">
+            <div>
+              <h3 id="galleryTitle"></h3>
+              <p id="galleryDesc"></p>
+            </div>
+            <div class="gallery-tools">
+              <button class="tab-btn" onclick="zoomGallery(1.25)">＋</button>
+              <button class="tab-btn" onclick="zoomGallery(0.8)">－</button>
+              <button class="tab-btn" onclick="toggleGalleryInvert()">◐ Инверсия</button>
+              <button class="tab-btn" onclick="switchTab('3d')">← К 3D-модели</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY_SLICES = [
+  {
+    id: "mpr_sagittal_spine",
+    src: "./slices/mpr_sagittal_spine.png",
+    title: "Позвоночник сбоку (3D MPR, костное окно)",
+    sub: "Th7, Th11, L4 — обзор",
+    desc: "Боковая реконструкция всего позвоночника по КТ от 18.03.2026. Хорошо видны три ярко-белых остеобластических («слоновой кости») позвонка: Th7 (верхний грудной), Th11 (нижний грудной, вызвавший сдавление спинного мозга) и L4 (поясничный)."
+  },
+  {
+    id: "spine_th11",
+    src: "./slices/spine_th11.png",
+    title: "Позвонок Th11 — зона сдавления спинного мозга",
+    sub: "Срез #322 • Костное окно",
+    desc: "Аксиальный срез через Th11 (объём склероза 16.8 см³, плотность до 1549 HU). Тотальное поражение тела позвонка с переходом на дужки и сужением позвоночного канала — причина нижней параплегии с конца 2023 года."
+  },
+  {
+    id: "spine_th7",
+    src: "./slices/spine_th7.png",
+    title: "Позвонок Th7 — тотальный костный метастаз",
+    sub: "Срез #196 • Костное окно",
+    desc: "Аксиальный срез через грудной позвонок Th7 (плотность до 1292 HU). Практически всё тело позвонка замещено плотной остеобластической тканью."
+  },
+  {
+    id: "spine_l4",
+    src: "./slices/spine_l4.png",
+    title: "Позвонок L4 — поражение тела и правой дужки",
+    sub: "Срез #540 • Костное окно",
+    desc: "Аксиальный срез через поясничный позвонок L4 (плотность до 1394 HU). Остеобластический очаг в теле позвонка с распространением на правую дужку, поперечный и суставной отростки."
+  },
+  {
+    id: "lung_nodule",
+    src: "./slices/lung_nodule.png",
+    title: "Правое лёгкое — новый очаг 13.5 мм (2026)",
+    sub: "Срез #133 • Лёгочное окно",
+    desc: "Находка 18.03.2026, отмеченная врачом на диске как «New finding»: субплевральный субсолидный узел 13.5 мм в переднем отделе верхней доли правого лёгкого (в левом верхнем квадранте снимка). В 2024 году лёгкие были чистыми."
+  },
+  {
+    id: "prostate_inguinal",
+    src: "./slices/prostate_inguinal.png",
+    title: "Простата и паховые лимфоузлы справа",
+    sub: "Срез #709 • Мягкие ткани",
+    desc: "Первичный очаг в предстательной железе (между лобковым симфизом и прямой кишкой, с кальцинатами) и увеличенные паховые лимфоузлы (в передне-наружных отделах таза, особенно справа)."
+  },
+  {
+    id: "bladder_cystostomy",
+    src: "./slices/bladder_cystostomy.png",
+    title: "Мочевой пузырь и цистостома",
+    sub: "Срез #656 • Мягкие ткани",
+    desc: "Мочевой пузырь с утолщённой стенкой и установленным баллоном/трубкой цистостомы (поставлена 19.12.2023 из-за нарушения оттока мочи)."
+  },
+  {
+    id: "para_aortic",
+    src: "./slices/para_aortic.png",
+    title: "Забрюшинное пространство (парааортальные л/у)",
+    sub: "Срез #450 • Венозная фаза",
+    desc: "Уровень почек и брюшной аорты. Видны почки с нормальным контрастированием (без гидронефроза), кальциноз стенки аорты и зона парааортальных лимфоузлов."
+  },
+  {
+    id: "liver_kidneys",
+    src: "./slices/liver_kidneys.png",
+    title: "Печень и почки — без крупных метастазов",
+    sub: "Срез #424 • Венозная фаза",
+    desc: "Однородная паренхима печени и обеих почек на КТ от 18.03.2026: массивного метастатического поражения печени и выпота в брюшной полости нет."
+  },
+  {
+    id: "mpr_coronal_body",
+    src: "./slices/mpr_coronal_body.png",
+    title: "Общий вид тела спереди (3D MPR)",
+    sub: "Корональная проекция",
+    desc: "Корональная реконструкция от 18.03.2026: чистые плевральные полости, однородная печень, выраженное переполнение кишечника плотными каловыми массами (нейрогенный кишечник) и истощение."
+  }
+];
+
+const CHAPTERS = [
+  {
+    date: "Общая картина • КТ 18.03.2026",
+    title: "1. Реальная 3D-модель тела по данным КТ",
+    cam: { theta: 0.35, phi: 1.48, dist: 720, target: [0, 0, -25] },
+    autoRotate: true,
+    html: `
+      <p>Перед вами <b>реальная 3D-реконструкция тела Владимира Николаевича</b>, построенная напрямую из 774 тонких срезов КТ от <b>18 марта 2026 года</b> (за 2 месяца до ухода).</p>
+      <div class="fact-box danger">
+        <b>Цветовая карта поражений:</b><br>
+        🔴 <b>Красный (пульсирующий)</b> — остеобластические метастазы в позвоночнике (<b>Th7, Th11, L4</b> и крестец).<br>
+        ⚡ <b>Янтарно-красное кольцо</b> — критическая зона сдавления спинного мозга на уровне <b>Th11</b>.<br>
+        🟣 <b>Фиолетовый</b> — первичный очаг в <b>простате</b>, мочевой пузырь с цистостомой и пути распространения по <b>лимфоузлам</b>.<br>
+        🟡 <b>Жёлто-оранжевый</b> — новый очаг <b>13.5 мм</b> в правом лёгком (появился к марту 2026).
+      </div>
+      <p>Вращайте 3D-модель мышкой или пальцем, управляйте слоями справа или нажмите <b>«▶ Авто-экскурсия»</b>, чтобы пошагово увидеть всю историю болезни (2023–2026).</p>
+      <button class="slice-jump-btn" onclick="openSlice('mpr_sagittal_spine')">🩻 Позвоночник сбоку (КТ)</button>
+    `
+  },
+  {
+    date: "Осень – Декабрь 2023 • Начало болезни",
+    title: "2. Первичный очаг (простата) и лимфоузлы",
+    cam: { theta: -0.35, phi: 1.52, dist: 340, target: [-10, -210, -10] },
+    autoRotate: false,
+    html: `
+      <p>Болезнь началась скрытно и проявилась осенью 2023 года болями в животе и «подкашиванием ног». В ноябре–декабре 2023 года был установлен точный источник:</p>
+      <div class="fact-box">
+        <b>Гистология от 11.12.2023 (паховый л/у справа):</b> ацинарная аденокарцинома предстательной железы.<br>
+        <b>ПСА общий (13.12.2023):</b> <b>153.62 нг/мл</b> (при норме &lt; 4 — превышение почти в 40 раз).
+      </div>
+      <p>Из простаты клетки распространились по <b>лимфатическим путям вверх</b> (фиолетовая цепочка на 3D-модели):</p>
+      <ul>
+        <li><b>Паховые лимфоузлы справа</b> — до 34×23.5 мм</li>
+        <li><b>Наружные и общие подвздошные л/у</b> — до 30.5×16.5 мм</li>
+        <li><b>Парааортальные (забрюшинные) л/у</b> — до 27×20 мм</li>
+      </ul>
+      <p>Из-за нарушения оттока мочи <b>19.12.2023</b> была установлена <b>цистостома</b>.</p>
+      <button class="slice-jump-btn" onclick="openSlice('prostate_inguinal')">🩻 Простата и паховые л/у</button>
+      <button class="slice-jump-btn" onclick="openSlice('bladder_cystostomy')">🩻 Цистостома</button>
+    `
+  },
+  {
+    date: "Ноябрь 2023 – Март 2024 • Критический перелом",
+    title: "3. Метастазы в позвоночник (Th7, Th11, L4) и паралич",
+    cam: { theta: 2.55, phi: 1.45, dist: 380, target: [0, 20, -100] },
+    autoRotate: false,
+    html: `
+      <p>Рак простаты дал характерные <b>остеобластические (склеротические) метастазы в позвоночник</b> — на КТ поражённые позвонки выглядят плотными и ярко-белыми («позвонки из слоновой кости»):</p>
+      <ul>
+        <li><b>Th7 (грудной):</b> почти тотальное поражение тела, плотность до <b>1292 HU</b>.</li>
+        <li><b>Th11 (грудной):</b> тотальное поражение тела и дужек (объём <b>16.8 см³</b>, плотность до <b>1549 HU</b>).</li>
+        <li><b>L4 (поясничный):</b> поражение тела, правой дужки и отростков (до <b>1394 HU</b>).</li>
+      </ul>
+      <div class="fact-box danger">
+        <b>Почему отказали ноги?</b> Поражение тела и дужек <b>Th11</b> привело к <b>сдавлению спинного мозга</b> (пульсирующее кольцо на 3D). К марту 2024 года невролог зафиксировал нижнюю параплегию (сила в ногах 0 баллов) и нарушение функции тазовых органов.
+      </div>
+      <button class="slice-jump-btn" onclick="openSlice('spine_th11')">🩻 Срез Th11 (сдавление)</button>
+      <button class="slice-jump-btn" onclick="openSlice('spine_th7')">🩻 Срез Th7</button>
+      <button class="slice-jump-btn" onclick="openSlice('spine_l4')">🩻 Срез L4</button>
+    `
+  },
+  {
+    date: "Февраль – Июнь 2024 • Ответ на лечение",
+    title: "4. Успешный ответ на гормонотерапию (динамика ПСА)",
+    cam: { theta: -0.5, phi: 1.38, dist: 620, target: [0, -20, -25] },
+    autoRotate: true,
+    html: `
+      <p>Назначенная <b>андроген-депривационная (гормональная) терапия</b> дала очень сильный системный эффект:</p>
+      <div class="psa-chart">
+        <div style="font-size:11px;color:#93a5bf;margin-bottom:6px;font-weight:600">Динамика ПСА общего (нг/мл) — падение в 365 раз!</div>
+        <svg viewBox="0 0 330 115" style="width:100%;height:auto">
+          <line x1="35" y1="90" x2="310" y2="90" stroke="#253349" stroke-width="1"/>
+          <line x1="35" y1="20" x2="35" y2="90" stroke="#253349" stroke-width="1"/>
+          <line x1="35" y1="84" x2="310" y2="84" stroke="#22c55e" stroke-dasharray="4 3" stroke-width="1" opacity="0.6"/>
+          <text x="260" y="80" fill="#22c55e" font-size="9">норма &lt; 4</text>
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="55,22 175,82 290,88"/>
+          <circle cx="55" cy="22" r="4.5" fill="#ff3b5c"/>
+          <text x="55" y="14" fill="#ff3b5c" font-size="11" font-weight="700" text-anchor="middle">153.62</text>
+          <text x="55" y="105" fill="#93a5bf" font-size="10" text-anchor="middle">13.12.2023</text>
+          <circle cx="175" cy="82" r="4.5" fill="#f59e0b"/>
+          <text x="175" y="72" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="middle">5.38</text>
+          <text x="175" y="105" fill="#93a5bf" font-size="10" text-anchor="middle">07.02.2024</text>
+          <circle cx="290" cy="88" r="4.5" fill="#22c55e"/>
+          <text x="290" y="74" fill="#22c55e" font-size="11" font-weight="700" text-anchor="middle">0.42</text>
+          <text x="290" y="105" fill="#93a5bf" font-size="10" text-anchor="middle">17.06.2024</text>
+        </svg>
+      </div>
+      <div class="fact-box good">
+        <b>Анализ от 17.06.2024:</b> ПСА = <b>0.42 нг/мл</b>, Тестостерон = <b>0.07 нг/мл</b> (кастрационный уровень).<br>
+        На КТ от 19.03.2024 все поражённые лимфоузлы <b>уменьшились на 30–45%</b>, печень и лёгкие оставались чистыми.
+      </div>
+      <p>Этот ответ подарил Владимиру Николаевичу ещё <b>два года жизни</b>, но повреждение спинного мозга на уровне Th11 оставило его лежачим.</p>
+    `
+  },
+  {
+    date: "18.03.2026 • За 2 месяца до ухода",
+    title: "5. Что показало последнее КТ (март 2026)",
+    cam: { theta: -0.45, phi: 1.42, dist: 340, target: [-38, 175, 10] },
+    autoRotate: false,
+    html: `
+      <p>Сравнение КТ от <b>18.03.2026</b> с заключением 2024 года показывает ключевые изменения:</p>
+      <div class="fact-box warn">
+        <b>Новая находка 2026 года («New finding» на диске):</b><br>
+        🟡 В верхней доле правого лёгкого появился <b>новый субсолидный очаг 13.5 мм</b> (в 2024 году лёгкие были чистыми).
+      </div>
+      <p>При этом <b>печень, почки и селезёнка остались без крупных метастазов</b>, свободной жидкости в грудной или брюшной полости нет, а костные очаги в Th7, Th11 и L4 стабильны.</p>
+      <p>Однако на КТ отчётливо видны <b>тяжёлые последствия 2.5 лет неподвижности</b>: выраженная атрофия мышц (кахексия), нейрогенное переполнение кишечника, хроническая цистостома и выраженный кальциноз аорты и коронарных артерий.</p>
+      <button class="slice-jump-btn" onclick="openSlice('lung_nodule')">🩻 Новый очаг 13.5 мм в лёгком</button>
+      <button class="slice-jump-btn" onclick="openSlice('liver_kidneys')">🩻 Печень и почки</button>
+    `
+  },
+  {
+    date: "Клинический разбор • Проверка заключений",
+    title: "6. Качество диагноза и вероятные причины ухода",
+    cam: { theta: 0.25, phi: 1.48, dist: 700, target: [0, 0, -25] },
+    autoRotate: true,
+    html: `
+      <div class="fact-box good">
+        <b>Проверка диагноза 2023–2024 гг.:</b><br>
+        Диагноз <i>«Рак простаты cT3N1M1b (л/у, кости Th7, Th11, L4 со сдавлением спинного мозга), IV ст.»</i> <b>полностью верен</b> и подтверждён гистологией, динамикой ПСА (153.62 → 0.42) и КТ. Заключение КТ от 19.03.2024 выполнено точно.
+      </div>
+      <div class="fact-box warn">
+        <b>Критическое окно (осень 2023):</b><br>
+        Симптом «подкашивание ног» был началом сдавления спинного мозга в Th11 — при нём декомпрессия эффективна только в первые дни; к моменту верификации диагноза параплегия уже закрепилась.
+      </div>
+      <div class="fact-box danger">
+        <b>Что вероятнее всего привело к смерти в мае 2026?</b><br>
+        Поскольку за 2 месяца до ухода печень и лёгкие не были разрушены метастазами, наиболее вероятными непосредственными причинами на фоне IV стадии рака и 2.5 лет параплегии являются:
+        <ul style="margin-top:6px">
+          <li><b>ТЭЛА (тромбоэмболия лёгочной артерии) или острая сердечно-сосудистая катастрофа</b> (гиперкоагуляция + неподвижность ног + кальциноз коронарных артерий);</li>
+          <li><b>Инфекционное осложнение (уросепсис или застойная пневмония)</b> на фоне постоянной цистостомы и лежачего режима;</li>
+          <li><b>Истощение (онкологическая кахексия)</b> на фоне возможного выхода опухоли из-под гормонального контроля.</li>
+        </ul>
+      </div>
+      <p style="font-size:11.5px;color:#8b9bb4"><i>Анализ выполнен по данным КТ и медицинских документов для понимания картины семьёй. Точную непосредственную причину смерти устанавливает врач / патологоанатомическое заключение.</i></p>
+    `
+  }
+];
+
+// ================= THREE.JS SCENE =================
+let scene, camera, renderer;
+let sceneData = null;
+let layers = {};
+let pulseObjects = [];
+let lymphPackets = [];
+let pinsData = [];
+let showPins = true;
+
+let camState = { theta: 0.35, phi: 1.48, dist: 720, target: new THREE.Vector3(0, 0, -25) };
+let camGoal  = { theta: 0.35, phi: 1.48, dist: 720, target: new THREE.Vector3(0, 0, -25) };
+let isUserDragging = false;
+let autoRotate = true;
+let camAnimating = false;
+let currentChapter = 0;
+let tourTimer = null;
+
+function buildGeometry(meshObj) {
+  const geom = new THREE.BufferGeometry();
+  const pos = new Float32Array(meshObj.v);
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.setIndex(meshObj.f);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function init3D() {
+  const wrap = document.getElementById('stageWrap');
+  const canvas = document.getElementById('canvas3d');
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(40, wrap.clientWidth / wrap.clientHeight, 1, 4000);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  scene.add(new THREE.AmbientLight(0x88a8d0, 0.55));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+  keyLight.position.set(300, 450, 500);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+  rimLight.position.set(-400, 200, -450);
+  scene.add(rimLight);
+  const fillLight = new THREE.DirectionalLight(0xffb4a2, 0.35);
+  fillLight.position.set(200, -350, 200);
+  scene.add(fillLight);
+
+  // Mouse controls
+  let prevX = 0, prevY = 0;
+  canvas.addEventListener('mousedown', e => {
+    isUserDragging = true; camAnimating = false;
+    prevX = e.clientX; prevY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isUserDragging) return;
+    const dx = e.clientX - prevX, dy = e.clientY - prevY;
+    prevX = e.clientX; prevY = e.clientY;
+    camState.theta -= dx * 0.007;
+    camState.phi = Math.max(0.2, Math.min(Math.PI - 0.2, camState.phi - dy * 0.007));
+  });
+  window.addEventListener('mouseup', () => { isUserDragging = false; });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); camAnimating = false;
+    camState.dist = Math.max(160, Math.min(1300, camState.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+  }, { passive: false });
+
+  // Touch controls (mobile/tablet!)
+  let lastTouchDist = null;
+  canvas.addEventListener('touchstart', e => {
+    camAnimating = false;
+    if (e.touches.length === 1) {
+      isUserDragging = true;
+      prevX = e.touches[0].clientX; prevY = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      isUserDragging = false;
+      lastTouchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (e.touches.length === 1 && isUserDragging) {
+      const dx = e.touches[0].clientX - prevX, dy = e.touches[0].clientY - prevY;
+      prevX = e.touches[0].clientX; prevY = e.touches[0].clientY;
+      camState.theta -= dx * 0.009;
+      camState.phi = Math.max(0.2, Math.min(Math.PI - 0.2, camState.phi - dy * 0.009));
+    } else if (e.touches.length === 2 && lastTouchDist) {
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      camState.dist = Math.max(160, Math.min(1300, camState.dist * (lastTouchDist / Math.max(d, 1))));
+      lastTouchDist = d;
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { isUserDragging = false; lastTouchDist = null; });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
+
+  if (window.innerWidth < 900) {
+    document.getElementById('layersBody').classList.add('collapsed');
+  }
+
+  initGallery();
+  loadSceneData();
+  animate();
+}
+
+async function loadSceneData() {
+  const res = await fetch('./data/ct_3d_scene.json');
+  sceneData = await res.json();
+  const m = sceneData.meshes;
+
+  const bodyMesh = new THREE.Mesh(
+    buildGeometry(m.body),
+    new THREE.MeshPhongMaterial({ color: 0x6b8cae, transparent: true, opacity: 0.16, depthWrite: false, shininess: 40 })
+  );
+  bodyMesh.renderOrder = 10;
+  scene.add(bodyMesh);
+  layers.body = bodyMesh;
+
+  const skelMesh = new THREE.Mesh(
+    buildGeometry(m.skeleton),
+    new THREE.MeshStandardMaterial({ color: 0xe3dac9, roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.85 })
+  );
+  scene.add(skelMesh);
+  layers.skeleton = skelMesh;
+
+  const boneMetsGroup = new THREE.Group();
+  if (m.bone_mets.v.length) {
+    const bmMat = new THREE.MeshStandardMaterial({
+      color: 0xff1e42, emissive: 0xcc0022, emissiveIntensity: 0.75, roughness: 0.3, metalness: 0.1,
+      polygonOffset: true, polygonOffsetFactor: -2
+    });
+    boneMetsGroup.add(new THREE.Mesh(buildGeometry(m.bone_mets), bmMat));
+    pulseObjects.push({ mat: bmMat, base: 0.65, amp: 0.45, speed: 3.2 });
+  }
+  scene.add(boneMetsGroup);
+  layers.bone_mets = boneMetsGroup;
+
+  const spinalGroup = new THREE.Group();
+  if (sceneData.spinal_curve && sceneData.spinal_curve.length >= 2) {
+    const curve = new THREE.CatmullRomCurve3(sceneData.spinal_curve.map(p => new THREE.Vector3(...p)));
+    spinalGroup.add(new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 64, 4.2, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 })
+    ));
+  }
+  const th11Pos = (sceneData.detected_bone_lesions[1] && sceneData.detected_bone_lesions[1].pos3d) || sceneData.landmarks.th11.pos;
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xff9500, emissive: 0xff3b00, emissiveIntensity: 1.0, transparent: true, opacity: 0.95 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(18, 2.8, 12, 32), ringMat);
+  ring.position.set(th11Pos[0], th11Pos[1], th11Pos[2] - 8);
+  ring.rotation.x = Math.PI / 2;
+  spinalGroup.add(ring);
+  pulseObjects.push({ mesh: ring, mat: ringMat, base: 0.8, amp: 0.6, speed: 4.5, scalePulse: true });
+  scene.add(spinalGroup);
+  layers.spinal = spinalGroup;
+
+  const lungsGroup = new THREE.Group();
+  const lungMesh = new THREE.Mesh(
+    buildGeometry(m.lungs),
+    new THREE.MeshPhongMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.22, depthWrite: false, shininess: 20 })
+  );
+  lungMesh.renderOrder = 4;
+  lungsGroup.add(lungMesh);
+
+  const nodPos = sceneData.landmarks.lung_nodule.pos;
+  const nodMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.95, roughness: 0.2 });
+  const nodSphere = new THREE.Mesh(new THREE.SphereGeometry(8.5, 20, 20), nodMat);
+  nodSphere.position.set(...nodPos);
+  lungsGroup.add(nodSphere);
+  pulseObjects.push({ mesh: nodSphere, mat: nodMat, base: 0.75, amp: 0.55, speed: 3.8, scalePulse: true });
+  scene.add(lungsGroup);
+  layers.lungs = lungsGroup;
+
+  const vesselsMesh = new THREE.Mesh(
+    buildGeometry(m.vessels),
+    new THREE.MeshPhongMaterial({ color: 0xc92a4a, transparent: true, opacity: 0.42, depthWrite: false, shininess: 60 })
+  );
+  vesselsMesh.renderOrder = 5;
+  scene.add(vesselsMesh);
+  layers.vessels = vesselsMesh;
+
+  const kidneysMesh = new THREE.Mesh(
+    buildGeometry(m.kidneys),
+    new THREE.MeshStandardMaterial({ color: 0x9353d3, transparent: true, opacity: 0.48, roughness: 0.4 })
+  );
+  scene.add(kidneysMesh);
+  layers.kidneys = kidneysMesh;
+
+  const lymphGroup = new THREE.Group();
+  const lm = sceneData.landmarks;
+  function addOrganGlow(pos, radius, colorHex, emissiveHex, opacity = 0.82) {
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: emissiveHex, emissiveIntensity: 0.7, transparent: true, opacity, roughness: 0.3 });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 20), mat);
+    mesh.position.set(...pos);
+    lymphGroup.add(mesh);
+    pulseObjects.push({ mat, base: 0.55, amp: 0.35, speed: 2.6 });
+  }
+  addOrganGlow(lm.prostate.pos, 18, 0xd946ef, 0xa21caf, 0.88);
+  addOrganGlow(lm.bladder.pos, 16, 0x38bdf8, 0x0284c7, 0.35);
+  addOrganGlow(lm.inguinal_right.pos, 11, 0xe879f9, 0xc026d3, 0.85);
+  const iliacPos = [
+    (lm.inguinal_right.pos[0] + lm.para_aortic.pos[0]) * 0.5 - 12,
+    (lm.inguinal_right.pos[1] + lm.para_aortic.pos[1]) * 0.45,
+    (lm.inguinal_right.pos[2] + lm.para_aortic.pos[2]) * 0.5
+  ];
+  addOrganGlow(iliacPos, 10, 0xe879f9, 0xc026d3, 0.85);
+  addOrganGlow(lm.para_aortic.pos, 12, 0xe879f9, 0xc026d3, 0.85);
+
+  const lymphCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(...lm.prostate.pos),
+    new THREE.Vector3(...lm.inguinal_right.pos),
+    new THREE.Vector3(...iliacPos),
+    new THREE.Vector3(...lm.para_aortic.pos),
+  ]);
+  lymphGroup.add(new THREE.Mesh(
+    new THREE.TubeGeometry(lymphCurve, 48, 1.8, 8, false),
+    new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.45 })
+  ));
+  for (let i = 0; i < 4; i++) {
+    const pkt = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf5d0fe }));
+    lymphGroup.add(pkt);
+    lymphPackets.push({ mesh: pkt, curve: lymphCurve, phase: i / 4 });
+  }
+  scene.add(lymphGroup);
+  layers.lymph = lymphGroup;
+
+  const th7Pos = (sceneData.detected_bone_lesions[0] && sceneData.detected_bone_lesions[0].pos3d) || lm.th7.pos;
+  const l4Pos  = (sceneData.detected_bone_lesions[2] && sceneData.detected_bone_lesions[2].pos3d) || lm.l4.pos;
+
+  pinsData = [
+    { label: "Правое лёгкое: 13.5 мм (2026)", pos: new THREE.Vector3(...nodPos), color: "amber", sliceId: "lung_nodule", chapter: 4 },
+    { label: "Th7: метастаз (1292 HU)", pos: new THREE.Vector3(...th7Pos), color: "red", sliceId: "spine_th7", chapter: 2 },
+    { label: "Th11: сдавление спинного мозга", pos: new THREE.Vector3(...th11Pos), color: "red", sliceId: "spine_th11", chapter: 2 },
+    { label: "L4: метастаз тела и дужки", pos: new THREE.Vector3(...l4Pos), color: "red", sliceId: "spine_l4", chapter: 2 },
+    { label: "Парааортальные л/у", pos: new THREE.Vector3(...lm.para_aortic.pos), color: "purple", sliceId: "para_aortic", chapter: 1 },
+    { label: "Простата (первичный очаг)", pos: new THREE.Vector3(...lm.prostate.pos), color: "purple", sliceId: "prostate_inguinal", chapter: 1 },
+    { label: "Паховые л/у справа", pos: new THREE.Vector3(...lm.inguinal_right.pos), color: "purple", sliceId: "prostate_inguinal", chapter: 1 },
+  ];
+
+  const pinsLayer = document.getElementById('pinsLayer');
+  pinsLayer.innerHTML = '';
+  pinsData.forEach(p => {
+    const el = document.createElement('div');
+    el.className = `pin ${p.color}`;
+    el.innerHTML = `<span class="dot"></span><span>${p.label}</span>`;
+    el.onclick = () => {
+      goToChapter(p.chapter);
+      camGoal.target.copy(p.pos);
+      camGoal.dist = 320;
+      camAnimating = true;
+    };
+    el.ondblclick = () => openSlice(p.sliceId);
+    pinsLayer.appendChild(el);
+    p.el = el;
+  });
+
+  document.getElementById('loader').classList.add('hidden');
+  renderChaptersNav();
+  goToChapter(0);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = performance.now() * 0.001;
+
+  if (camAnimating) {
+    camState.theta += (camGoal.theta - camState.theta) * 0.06;
+    camState.phi   += (camGoal.phi - camState.phi) * 0.06;
+    camState.dist  += (camGoal.dist - camState.dist) * 0.06;
+    camState.target.lerp(camGoal.target, 0.06);
+    if (Math.abs(camGoal.theta - camState.theta) < 0.005 && Math.abs(camGoal.dist - camState.dist) < 1.5) {
+      camAnimating = false;
+    }
+  } else if (autoRotate && !isUserDragging) {
+    camState.theta += 0.0038;
+  }
+
+  const sinP = Math.sin(camState.phi);
+  camera.position.set(
+    camState.target.x + camState.dist * sinP * Math.sin(camState.theta),
+    camState.target.y + camState.dist * Math.cos(camState.phi),
+    camState.target.z + camState.dist * sinP * Math.cos(camState.theta)
+  );
+  camera.lookAt(camState.target);
+
+  for (const p of pulseObjects) {
+    const s = 0.5 + 0.5 * Math.sin(t * p.speed);
+    if (p.mat) p.mat.emissiveIntensity = p.base + p.amp * s;
+    if (p.scalePulse && p.mesh) {
+      const sc = 0.94 + 0.14 * s;
+      p.mesh.scale.set(sc, sc, sc);
+    }
+  }
+  for (const lp of lymphPackets) {
+    const u = (t * 0.22 + lp.phase) % 1.0;
+    lp.mesh.position.copy(lp.curve.getPointAt(u));
+  }
+
+  renderer.render(scene, camera);
+  updatePins();
+}
+
+function updatePins() {
+  if (!pinsData.length) return;
+  const wrap = document.getElementById('stageWrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  for (const p of pinsData) {
+    if (!showPins) { p.el.style.display = 'none'; continue; }
+    const v = p.pos.clone().project(camera);
+    if (v.z > 1) { p.el.style.display = 'none'; continue; }
+    p.el.style.display = 'flex';
+    const x = Math.max(85, Math.min(w - 85, (v.x * 0.5 + 0.5) * w));
+    const y = Math.max(24, Math.min(h - 40, (-v.y * 0.5 + 0.5) * h));
+    p.el.style.left = `${x}px`;
+    p.el.style.top = `${y}px`;
+  }
+}
+
+// ================= GALLERY =================
+let galZoom = 1.0;
+let galInvert = false;
+
+function initGallery() {
+  const sb = document.getElementById('gallerySidebar');
+  sb.innerHTML = KEY_SLICES.map(s => `
+    <div class="slice-card" id="card-${s.id}" onclick="selectGallerySlice('${s.id}')">
+      <img src="${s.src}" loading="lazy" alt="">
+      <div class="slice-card-info">
+        <div class="slice-card-title">${s.title}</div>
+        <div class="slice-card-sub">${s.sub}</div>
+      </div>
+    </div>
+  `).join('');
+  selectGallerySlice(KEY_SLICES[0].id);
+}
+
+function selectGallerySlice(id) {
+  const s = KEY_SLICES.find(x => x.id === id) || KEY_SLICES[0];
+  document.querySelectorAll('.slice-card').forEach(el => el.classList.toggle('active', el.id === `card-${s.id}`));
+  const img = document.getElementById('galleryImg');
+  img.src = s.src;
+  galZoom = 1.0;
+  applyGalleryStyle();
+  document.getElementById('galleryTitle').textContent = s.title;
+  document.getElementById('galleryDesc').textContent = s.desc;
+}
+
+function zoomGallery(f) {
+  galZoom = Math.max(0.5, Math.min(4.0, galZoom * f));
+  applyGalleryStyle();
+}
+function toggleGalleryInvert() {
+  galInvert = !galInvert;
+  applyGalleryStyle();
+}
+function applyGalleryStyle() {
+  const img = document.getElementById('galleryImg');
+  img.style.transform = `scale(${galZoom})`;
+  img.style.filter = galInvert ? 'invert(1)' : 'none';
+}
+
+function openSlice(id) {
+  selectGallerySlice(id);
+  switchTab('2d');
+}
+
+// ================= NAVIGATION =================
+function renderChaptersNav() {
+  document.getElementById('chaptersNav').innerHTML = CHAPTERS.map((c, i) =>
+    `<div class="chap-dot" id="dot-${i}" onclick="goToChapter(${i})" title="${c.title}"></div>`
+  ).join('');
+}
+
+function goToChapter(idx) {
+  currentChapter = (idx + CHAPTERS.length) % CHAPTERS.length;
+  const ch = CHAPTERS[currentChapter];
+  CHAPTERS.forEach((_, i) => {
+    const d = document.getElementById(`dot-${i}`);
+    if (d) d.className = 'chap-dot' + (i === currentChapter ? ' active' : (i < currentChapter ? ' done' : ''));
+  });
+  document.getElementById('storyContent').innerHTML = `
+    <div class="chap-date">${ch.date}</div>
+    <div class="chap-title">${ch.title}</div>
+    ${ch.html}
+  `;
+  document.getElementById('storyContent').scrollTop = 0;
+
+  camGoal.theta = ch.cam.theta; camGoal.phi = ch.cam.phi; camGoal.dist = ch.cam.dist;
+  camGoal.target.set(...ch.cam.target);
+  camAnimating = true;
+  autoRotate = ch.autoRotate;
+  document.getElementById('btnRotate').classList.toggle('active', autoRotate);
+}
+
+function nextChapter() { goToChapter(currentChapter + 1); }
+function prevChapter() { goToChapter(currentChapter - 1); }
+
+function toggleTour() {
+  const btn = document.getElementById('tourBtn');
+  if (tourTimer) {
+    clearInterval(tourTimer); tourTimer = null;
+    btn.classList.remove('playing');
+    btn.textContent = '▶ Авто-экскурсия (6 глав)';
+    return;
+  }
+  btn.classList.add('playing');
+  btn.textContent = '⏸ Остановить экскурсию';
+  goToChapter(0);
+  tourTimer = setInterval(() => {
+    if (currentChapter >= CHAPTERS.length - 1) toggleTour();
+    else nextChapter();
+  }, 11000);
+}
+
+function toggleLayer(name, visible) { if (layers[name]) layers[name].visible = visible; }
+function togglePins(v) { showPins = v; }
+function setBodyOpacity(val) { if (layers.body) layers.body.material.opacity = val; }
+function toggleAutoRotate() {
+  autoRotate = !autoRotate;
+  document.getElementById('btnRotate').classList.toggle('active', autoRotate);
+}
+function resetCamera() {
+  camGoal.theta = 0.35; camGoal.phi = 1.48; camGoal.dist = 720;
+  camGoal.target.set(0, 0, -25);
+  camAnimating = true;
+}
+
+function switchTab(tab) {
+  const is3d = tab === '3d';
+  document.getElementById('view3d').style.display = is3d ? 'grid' : 'none';
+  document.getElementById('view2d').style.display = is3d ? 'none' : 'block';
+  document.getElementById('tab3d').classList.toggle('active', is3d);
+  document.getElementById('tab2d').classList.toggle('active', !is3d);
+}
+
+window.addEventListener('DOMContentLoaded', init3D);
+</script>
+</body>
+</html>
