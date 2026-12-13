@@ -21,19 +21,19 @@
     --green: #22c55e;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  html, body { height: 100%; width: 100%; max-width: 100vw; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
 
-  .layout { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+  .layout { display: grid; grid-template-rows: 54px minmax(0, 1fr); height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; }
 
   /* Header */
   .header {
     background: var(--panel-solid);
     border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 16px; gap: 10px; z-index: 30;
+    padding: 0 14px; gap: 8px; z-index: 30; min-width: 0; overflow: hidden;
   }
-  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .logo { font-size: 15px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+  .logo { font-size: 15px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
   .logo span { color: var(--accent); }
   .patient-pill {
     font-size: 12px; color: var(--muted); background: var(--card);
@@ -44,22 +44,22 @@
   .tabs { display: flex; gap: 6px; flex-shrink: 0; }
   .tab-btn {
     background: var(--card); color: var(--text); border: 1px solid var(--border);
-    padding: 7px 13px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
     transition: all 0.15s; white-space: nowrap;
   }
   .tab-btn:hover { border-color: #466085; background: #1d283b; }
   .tab-btn.active { background: rgba(56,189,248,0.16); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 
   /* Main views */
-  .view-container { position: relative; width: 100%; height: 100%; overflow: hidden; }
-  .view-3d { display: grid; grid-template-columns: 400px 1fr; height: 100%; }
-  .view-2d { display: none; width: 100%; height: 100%; }
+  .view-container { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+  .view-3d { display: grid; grid-template-columns: 400px minmax(0, 1fr); height: 100%; width: 100%; min-width: 0; min-height: 0; }
+  .view-2d { display: none; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 
   /* Left Story Panel */
   .story-panel {
     background: var(--panel-solid);
     border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; overflow: hidden; z-index: 15;
+    display: flex; flex-direction: column; overflow: hidden; z-index: 15; min-width: 0; min-height: 0;
   }
   .story-controls {
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -118,7 +118,7 @@
   .slice-jump-btn:hover { background: rgba(56,189,248,0.26); }
 
   /* 3D Stage */
-  .stage-wrap { position: relative; background: radial-gradient(circle at 50% 45%, #121c2d 0%, #05070c 80%); overflow: hidden; touch-action: none; }
+  .stage-wrap { position: relative; background: radial-gradient(circle at 50% 45%, #121c2d 0%, #05070c 80%); overflow: hidden; touch-action: none; min-width: 0; min-height: 0; width: 100%; height: 100%; }
   #canvas3d { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #canvas3d:active { cursor: grabbing; }
 
@@ -214,16 +214,45 @@
   .gallery-caption p { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .gallery-tools { display: flex; gap: 6px; flex-shrink: 0; }
 
+  .mobile-short { display: none; }
   @media (max-width: 900px) {
+    .layout { grid-template-rows: 48px minmax(0, 1fr); }
+    .header { padding: 0 10px; gap: 6px; }
+    .logo { font-size: 13.5px; }
     .patient-pill { display: none; }
-    .view-3d { grid-template-columns: 1fr; grid-template-rows: 52% 48%; }
+    .desktop-full { display: none; }
+    .mobile-short { display: inline; }
+    .tab-btn { padding: 6px 10px; font-size: 12px; }
+
+    .view-3d { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 54%); }
+    .stage-wrap { order: 1; }
     .story-panel { order: 2; border-right: none; border-top: 1px solid var(--border); }
-    .layers-panel { width: 195px; padding: 8px 10px; font-size: 11px; }
+    .story-controls { padding: 8px 10px; gap: 6px; }
+    .tour-btn { padding: 7px 10px; font-size: 12px; }
+    .nav-btn { padding: 7px 10px; font-size: 12px; }
+    .story-content { padding: 12px 14px 20px; font-size: 13px; }
+    .chap-title { font-size: 15.5px; margin-bottom: 8px; }
+    .fact-box { padding: 8px 10px; font-size: 12px; }
+    .slice-jump-btn { padding: 6px 9px; font-size: 11.5px; }
+
+    .layers-panel { top: 8px; right: 8px; width: auto; max-width: 215px; padding: 7px 10px; font-size: 11px; }
+    .layers-panel h4 { margin-bottom: 0; gap: 8px; }
+    .layers-panel .layers-body:not(.collapsed) { margin-top: 8px; max-height: 45vh; overflow-y: auto; }
+    .pin { font-size: 9.5px; padding: 2px 6px; max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
+    .pin .dot { width: 6px; height: 6px; }
     .hint-bar { display: none; }
-    .gallery-layout { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
-    .gallery-sidebar { order: 2; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: none; border-top: 1px solid var(--border); }
-    .slice-card { flex-direction: column; width: 120px; flex-shrink: 0; text-align: center; padding: 6px; }
-    .gallery-caption { flex-direction: column; align-items: flex-start; padding: 10px 14px; }
+
+    .gallery-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 104px; }
+    .gallery-main { order: 1; min-height: 0; }
+    .gallery-sidebar { order: 2; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: none; border-top: 1px solid var(--border); padding: 6px 8px; gap: 6px; }
+    .slice-card { flex-direction: row; width: 175px; flex-shrink: 0; padding: 5px; gap: 7px; }
+    .slice-card img { width: 44px; height: 44px; }
+    .slice-card-title { font-size: 11px; }
+    .slice-card-sub { display: none; }
+    .gallery-caption { flex-direction: column; align-items: flex-start; padding: 8px 12px; gap: 8px; }
+    .gallery-caption h3 { font-size: 13.5px; }
+    .gallery-caption p { font-size: 11.5px; max-height: 54px; overflow-y: auto; }
+    .gallery-tools { width: 100%; justify-content: flex-end; }
   }
 </style>
 </head>
@@ -235,8 +264,8 @@
       <div class="patient-pill"><b>Чиров В.Н. (08.11.1952)</b> • КТ от <b>18.03.2026</b></div>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" id="tab3d" onclick="switchTab('3d')">🧬 3D Модель и История</button>
-      <button class="tab-btn" id="tab2d" onclick="switchTab('2d')">🩻 Реальные срезы КТ</button>
+      <button class="tab-btn active" id="tab3d" onclick="switchTab('3d')">🧬 <span class="desktop-full">3D Модель и История</span><span class="mobile-short">3D Атлас</span></button>
+      <button class="tab-btn" id="tab2d" onclick="switchTab('2d')">🩻 <span class="desktop-full">Реальные срезы КТ</span><span class="mobile-short">Срезы КТ</span></button>
     </div>
   </div>
 
@@ -669,14 +698,25 @@ function init3D() {
   }, { passive: false });
   canvas.addEventListener('touchend', () => { isUserDragging = false; lastTouchDist = null; });
 
-  window.addEventListener('resize', () => {
-    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+  function updateRendererSize() {
+    const w = Math.max(1, wrap.clientWidth);
+    const h = Math.max(1, wrap.clientHeight);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
-  });
+    renderer.setSize(w, h, false);
+  }
+  window.addEventListener('resize', updateRendererSize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(updateRendererSize).observe(wrap);
+  }
+  updateRendererSize();
 
   if (window.innerWidth < 900) {
     document.getElementById('layersBody').classList.add('collapsed');
+    // Hide pins initially on very narrow screens so 3D body is unobstructed (can be toggled in Layers)
+    showPins = false;
+    const pinCb = document.querySelector('input[onchange*="togglePins"]');
+    if (pinCb) pinCb.checked = false;
   }
 
   initGallery();
@@ -897,10 +937,13 @@ function animate() {
   }
 
   const sinP = Math.sin(camState.phi);
+  // On narrow/portrait mobile viewports, pull camera slightly back so full body fits cleanly inside frame
+  const mobileZoomFix = camera.aspect < 1.0 ? Math.min(1.55, 1.0 / Math.max(camera.aspect, 0.65)) : 1.0;
+  const effDist = camState.dist * mobileZoomFix;
   camera.position.set(
-    camState.target.x + camState.dist * sinP * Math.sin(camState.theta),
-    camState.target.y + camState.dist * Math.cos(camState.phi),
-    camState.target.z + camState.dist * sinP * Math.cos(camState.theta)
+    camState.target.x + effDist * sinP * Math.sin(camState.theta),
+    camState.target.y + effDist * Math.cos(camState.phi),
+    camState.target.z + effDist * sinP * Math.cos(camState.theta)
   );
   camera.lookAt(camState.target);
 
@@ -930,8 +973,9 @@ function updatePins() {
     const v = p.pos.clone().project(camera);
     if (v.z > 1) { p.el.style.display = 'none'; continue; }
     p.el.style.display = 'flex';
-    const x = Math.max(85, Math.min(w - 85, (v.x * 0.5 + 0.5) * w));
-    const y = Math.max(24, Math.min(h - 40, (-v.y * 0.5 + 0.5) * h));
+    const padX = w < 500 ? 64 : 85;
+    const x = Math.max(padX, Math.min(w - padX, (v.x * 0.5 + 0.5) * w));
+    const y = Math.max(20, Math.min(h - 24, (-v.y * 0.5 + 0.5) * h));
     p.el.style.left = `${x}px`;
     p.el.style.top = `${y}px`;
   }
