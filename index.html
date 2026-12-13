@@ -246,7 +246,7 @@
       <div class="story-panel">
         <div class="story-controls">
           <button class="nav-btn" onclick="prevChapter()" title="Предыдущая глава">◀</button>
-          <button class="tour-btn" id="tourBtn" onclick="toggleTour()">▶ Авто-экскурсия (6 глав)</button>
+          <button class="tour-btn" id="tourBtn" onclick="toggleTour()">▶ Авто-экскурсия (7 глав)</button>
           <button class="nav-btn" onclick="nextChapter()" title="Следующая глава">▶</button>
         </div>
         <div class="chapters-nav" id="chaptersNav"></div>
@@ -270,6 +270,7 @@
             <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('vessels', this.checked)"><span class="swatch" style="background:#d6405e"></span>Сердце и аорта</label>
             <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('kidneys', this.checked)"><span class="swatch" style="background:#a855f7"></span>Почки</label>
             <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('lymph', this.checked)"><span class="swatch" style="background:#e879f9;box-shadow:0 0 6px #e879f9"></span>Простата, цистостома и л/узлы</label>
+            <label class="layer-row"><input type="checkbox" checked onchange="toggleLayer('bowel', this.checked)"><span class="swatch" style="background:#f97316;box-shadow:0 0 6px #f97316"></span>Кишечник (застой и путь от Th11)</label>
             <label class="layer-row"><input type="checkbox" checked onchange="togglePins(this.checked)"><span class="swatch" style="background:#fff"></span>Подписи очагов на 3D</label>
 
             <div class="opacity-row">
@@ -390,6 +391,13 @@ const KEY_SLICES = [
     title: "Общий вид тела спереди (3D MPR)",
     sub: "Корональная проекция",
     desc: "Корональная реконструкция от 18.03.2026: чистые плевральные полости, однородная печень, выраженное переполнение кишечника плотными каловыми массами (нейрогенный кишечник) и истощение."
+  },
+  {
+    id: "pelvis_rectum",
+    src: "./slices/pelvis_rectum.png",
+    title: "Кишечник и малый таз — 8 срезов (18.03.2026)",
+    sub: "Срезы #580–#740 • Мягкие ткани",
+    desc: "Детальная серия срезов малого таза и прямой кишки: просвет прямой кишки свободен от опухолевого перекрытия, однако вышележащие отделы толстой кишки переполнены плотным калом и перерастянуты газами из-за нейрогенного нарушения моторики (сдавление спинного мозга на уровне Th11)."
   }
 ];
 
@@ -455,8 +463,34 @@ const CHAPTERS = [
     `
   },
   {
+    date: "2024 – 2026 • Тяжёлый симптом",
+    title: "4. Почему были сильные боли и застой в кишечнике",
+    cam: { theta: 0.48, phi: 1.52, dist: 420, target: [5, -95, 10] },
+    autoRotate: false,
+    highlightBowel: true,
+    html: `
+      <p>На КТ от 19.03.2024 и 18.03.2026 видно, что <b>опухолевого перекрытия прямой кишки нет</b>, однако вся толстая кишка выше переполнена плотными каловыми массами и сильно растянута газами (оранжевый контур на 3D).</p>
+      <div class="fact-box danger">
+        <b>Главная причина — «нейрогенный кишечник» (от сдавления Th11):</b><br>
+        Повреждение спинного мозга на уровне <b>Th11</b> нарушило передачу нервных сигналов к кишечнику и тазовым органам (бегущие оранжевые импульсы на 3D):
+        <ul style="margin-top:6px">
+          <li><b>Остановка перистальтики:</b> кал застаивался, обезвоживался и становился каменным (копростаз).</li>
+          <li><b>Спазм сфинктера (диссинергия):</b> вместо расслабления выход рефлекторно сжимался в спазм, а ослабленные мышцы живота не могли протолкнуть содержимое.</li>
+        </ul>
+      </div>
+      <div class="fact-box warn">
+        <b>Почему попытка сходить в туалет вызывала невыносимую боль?</b><br>
+        1. <b>Болевой удар по позвоночнику:</b> любое натуживание мгновенно повышает давление в венах позвоночного канала — в зажатых позвонках <b>Th11 и L4</b> это вызывает резкую простреливающую боль в спине, животе и тазу.<br>
+        2. <b>Колики и тенезмы:</b> болезненное перерастяжение стенок кишки газами и плотным калом.<br>
+        3. <b>Лежачий режим и обезболивающие:</b> 2.5 года неподвижности и (если назначались) опиоидные анальгетики дополнительно тормозят работу кишечника.
+      </div>
+      <button class="slice-jump-btn" onclick="openSlice('mpr_coronal_body')">🩻 Застой в кишечнике (вид спереди)</button>
+      <button class="slice-jump-btn" onclick="openSlice('pelvis_rectum')">🩻 Прямая кишка и таз (8 срезов)</button>
+    `
+  },
+  {
     date: "Февраль – Июнь 2024 • Ответ на лечение",
-    title: "4. Успешный ответ на гормонотерапию (динамика ПСА)",
+    title: "5. Успешный ответ на гормонотерапию (динамика ПСА)",
     cam: { theta: -0.5, phi: 1.38, dist: 620, target: [0, -20, -25] },
     autoRotate: true,
     html: `
@@ -489,7 +523,7 @@ const CHAPTERS = [
   },
   {
     date: "18.03.2026 • За 2 месяца до ухода",
-    title: "5. Что показало последнее КТ (март 2026)",
+    title: "6. Что показало последнее КТ (март 2026)",
     cam: { theta: -0.45, phi: 1.42, dist: 340, target: [-38, 175, 10] },
     autoRotate: false,
     html: `
@@ -506,7 +540,7 @@ const CHAPTERS = [
   },
   {
     date: "Клинический разбор • Проверка заключений",
-    title: "6. Качество диагноза и вероятные причины ухода",
+    title: "7. Качество диагноза и вероятные причины ухода",
     cam: { theta: 0.25, phi: 1.48, dist: 700, target: [0, 0, -25] },
     autoRotate: true,
     html: `
@@ -770,14 +804,55 @@ async function loadSceneData() {
   scene.add(lymphGroup);
   layers.lymph = lymphGroup;
 
+  // 9. Distended Large Bowel (Neurogenic constipation / coprostasis) + Nerve pathway from Th11
+  const bowelGroup = new THREE.Group();
+  const bowelCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-72, -140, 28),  // Cecum (right lower)
+    new THREE.Vector3(-78, -45, 22),   // Ascending colon -> hepatic flexure
+    new THREE.Vector3(-25, -30, 52),   // Transverse colon right
+    new THREE.Vector3(35, -38, 48),    // Transverse colon left
+    new THREE.Vector3(78, -50, 12),    // Splenic flexure
+    new THREE.Vector3(74, -145, 5),    // Descending colon
+    new THREE.Vector3(30, -185, 8),    // Sigmoid colon (distended)
+    new THREE.Vector3(0, -215, -32),   // Rectum
+  ]);
+  const bowelMat = new THREE.MeshStandardMaterial({
+    color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.35,
+    transparent: true, opacity: 0.28, roughness: 0.55, depthWrite: false
+  });
+  const bowelTube = new THREE.Mesh(new THREE.TubeGeometry(bowelCurve, 72, 16, 14, false), bowelMat);
+  bowelTube.renderOrder = 6;
+  bowelGroup.add(bowelTube);
+  bowelGroup.userData.bowelMat = bowelMat;
+
+  // Nerve pathway from compressed Th11 down to bowel & rectum
+  const nerveCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(th11Pos[0], th11Pos[1], th11Pos[2] - 6),
+    new THREE.Vector3(th11Pos[0] + 4, -55, -82),
+    new THREE.Vector3(10, -145, -52),
+    new THREE.Vector3(0, -215, -32),
+  ]);
+  bowelGroup.add(new THREE.Mesh(
+    new THREE.TubeGeometry(nerveCurve, 44, 1.6, 8, false),
+    new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.5 })
+  ));
+  for (let i = 0; i < 4; i++) {
+    const pkt = new THREE.Mesh(new THREE.SphereGeometry(3.4, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfed7aa }));
+    bowelGroup.add(pkt);
+    lymphPackets.push({ mesh: pkt, curve: nerveCurve, phase: (i + 0.5) / 4 });
+  }
+  scene.add(bowelGroup);
+  layers.bowel = bowelGroup;
+
   const th7Pos = (sceneData.detected_bone_lesions[0] && sceneData.detected_bone_lesions[0].pos3d) || lm.th7.pos;
   const l4Pos  = (sceneData.detected_bone_lesions[2] && sceneData.detected_bone_lesions[2].pos3d) || lm.l4.pos;
 
   pinsData = [
-    { label: "Правое лёгкое: 13.5 мм (2026)", pos: new THREE.Vector3(...nodPos), color: "amber", sliceId: "lung_nodule", chapter: 4 },
+    { label: "Правое лёгкое: 13.5 мм (2026)", pos: new THREE.Vector3(...nodPos), color: "amber", sliceId: "lung_nodule", chapter: 5 },
     { label: "Th7: метастаз (1292 HU)", pos: new THREE.Vector3(...th7Pos), color: "red", sliceId: "spine_th7", chapter: 2 },
     { label: "Th11: сдавление спинного мозга", pos: new THREE.Vector3(...th11Pos), color: "red", sliceId: "spine_th11", chapter: 2 },
     { label: "L4: метастаз тела и дужки", pos: new THREE.Vector3(...l4Pos), color: "red", sliceId: "spine_l4", chapter: 2 },
+    { label: "Кишечник: нейрогенный застой", pos: new THREE.Vector3(25, -95, 38), color: "amber", sliceId: "mpr_coronal_body", chapter: 3 },
     { label: "Парааортальные л/у", pos: new THREE.Vector3(...lm.para_aortic.pos), color: "purple", sliceId: "para_aortic", chapter: 1 },
     { label: "Простата (первичный очаг)", pos: new THREE.Vector3(...lm.prostate.pos), color: "purple", sliceId: "prostate_inguinal", chapter: 1 },
     { label: "Паховые л/у справа", pos: new THREE.Vector3(...lm.inguinal_right.pos), color: "purple", sliceId: "prostate_inguinal", chapter: 1 },
@@ -936,6 +1011,11 @@ function goToChapter(idx) {
   camAnimating = true;
   autoRotate = ch.autoRotate;
   document.getElementById('btnRotate').classList.toggle('active', autoRotate);
+
+  if (layers.bowel && layers.bowel.userData.bowelMat) {
+    layers.bowel.userData.bowelMat.opacity = ch.highlightBowel ? 0.56 : 0.20;
+    layers.bowel.userData.bowelMat.emissiveIntensity = ch.highlightBowel ? 0.65 : 0.25;
+  }
 }
 
 function nextChapter() { goToChapter(currentChapter + 1); }
@@ -946,7 +1026,7 @@ function toggleTour() {
   if (tourTimer) {
     clearInterval(tourTimer); tourTimer = null;
     btn.classList.remove('playing');
-    btn.textContent = '▶ Авто-экскурсия (6 глав)';
+    btn.textContent = '▶ Авто-экскурсия (7 глав)';
     return;
   }
   btn.classList.add('playing');
